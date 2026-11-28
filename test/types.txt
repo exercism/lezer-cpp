@@ -147,3 +147,21 @@ Program(
         AbstractReferenceDeclarator)),
       CompoundStatement))
 
+
+# Deeply nested qualified template types
+
+std::vector<std::vector<std::vector<int>>> deep;
+
+==>
+
+Program(Declaration(TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(PrimitiveType))))))))), Identifier))
+
+# Template arguments before braced initializers
+
+void f() {
+  constexpr std::array<int, 3> dirs{-1, 0, 1};
+}
+
+==>
+
+Program(FunctionDefinition(PrimitiveType, FunctionDeclarator(Identifier, ParameterList), CompoundStatement(Declaration(constexpr, TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(PrimitiveType), Number)), InitDeclarator(Identifier, InitializerList(UnaryExpression(ArithOp, Number), Number, Number))))))

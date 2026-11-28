@@ -1,4 +1,5 @@
 @precedence {
+  functionDefinition
   capture
   subscript
   arguments
@@ -72,7 +73,7 @@ topLevelItem {
 }
 
 @skip { ppSpace } {
-  ppEnd { BlockComment* LineComment? "\n" }
+  ppEnd { BlockComment* LineComment? ppNewline }
 
   PreprocDirective {
     pp<"include"> (String | SystemLibString | Identifier ArgumentList?) ppEnd |
@@ -89,7 +90,7 @@ topLevelItem {
 preprocParams { "(" commaSep<Identifier | "..."> ")" }
 
 FunctionDefinition {
-  Attribute* msCallModifier? declarationSpecifiers declarator (CompoundStatement | TryStatement)
+  Attribute* msCallModifier? declarationSpecifiers functionDefinitionDeclarator (CompoundStatement | TryStatement)
 }
 
 Declaration {
@@ -140,7 +141,7 @@ declarator {
   } |
   FunctionDeclarator |
   ArrayDeclarator {
-    declarator !array "[" typeQualifier* (expression | "*")? "]"
+    declarator !array "[" kw<"static">? typeQualifier* (expression | "*")? "]"
   } |
   ParenthesizedDeclarator[@dynamicPrecedence=-10] {
     "(" declarator ")"
@@ -156,6 +157,18 @@ declarator {
   StructuredBindingDeclarator[@dynamicPrecedence=-1] {
     "[" commaSep1<Identifier ~identifier> "]"
   }
+}
+
+// The declarator of a function definition must declare a function, so
+// that `int x{1, 2};` is read as a variable with an initializer list.
+functionDefinitionDeclarator {
+  PointerDeclarator[@dynamicPrecedence=1] {
+    MsBasedModifier? "*" msPointerModifier* typeQualifier* functionDefinitionDeclarator
+  } |
+  ReferenceDeclarator[@dynamicPrecedence=1] {
+    ("&" | "&&") functionDefinitionDeclarator
+  } |
+  FunctionDeclarator !functionDefinition
 }
 
 functionSpecifiers {
@@ -303,6 +316,7 @@ fieldDeclarationListItem {
   FriendDeclaration |
   AccessSpecifier |
   AliasDeclaration |
+  ";" |
   UsingDeclaration |
   TypeDefinition |
   StaticAssertDeclaration
@@ -452,7 +466,7 @@ CommaExpression {
 }
 
 ConditionalExpression {
-  expression !ternary "?" expression ":" expression
+  expression !ternary "?" (expression | CommaExpression) ":" expression
 }
 
 AssignmentExpression {
@@ -470,10 +484,14 @@ PointerExpression {
 }
 
 UnaryExpression {
-  (LogicOp<"!"> | ArithOp<"+" | "-"> | BitOp<"~">) !suffix expression
+  (LogicOp<"!"> | notKeyword | ArithOp<"+" | "-"> | BitOp<"~">) !suffix expression
 }
 
 lessThan[@name=CompareOp,@dynamicPrecedence=1] { @extend<"<"> }
+
+// C++ allows `not` in place of `!`. In C it is an ordinary name, so
+// both readings stay possible.
+notKeyword { @extend[@name=LogicOp]<identifier, "not"> }
 
 // Note: operators that conflict with other tokens are defined using
 // inline rules (so that the tokens can be shared), others directly using
@@ -548,7 +566,8 @@ FieldExpression {
 
 CompoundLiteralExpression {
   "(" TypeDescriptor ")" InitializerList |
-  (TypeIdentifier | TemplateType | ScopedTypeIdentifier) InitializerList
+  (TypeIdentifier | TemplateType | ScopedTypeIdentifier) InitializerList |
+  primitiveType ~afterPrimitive InitializerList
 }
 
 ParenthesizedExpression {
@@ -664,7 +683,7 @@ constraint {
 }
 
 TemplateInstantiation {
-  kw<"template"> declarationSpecifiers? declarator ";"
+  kw<"template"> (declarationSpecifiers? declarator | declarationSpecifiers) ";"
 }
 
 TemplateParameterList {
@@ -697,7 +716,7 @@ VariadicTypeParameterDeclaration {
 }
 
 OptionalParameterDeclaration {
-  declarationSpecifiers declarator? "=" expression
+  declarationSpecifiers declarator? "=" (expression | InitializerList)
 }
 
 VariadicParameterDeclaration {
@@ -771,8 +790,15 @@ ThrowSpecifier {
   kw<"throw"> "(" commaSep<TypeDescriptor> ")"
 }
 
+// Each "name<" splits the parse three ways (template type, template
+// function or comparison), so in nested types such as
+// std::vector<std::vector<std::vector<int>>> the parser would drop the
+// right reading when it prunes stacks. The dynamic precedence on a
+// scoped name raises the score of the template reading as soon as the
+// "<" is seen. Plain names don't get it, because "a < b" comparisons
+// are common and would then be dropped instead.
 TemplateType {
-  (TypeIdentifier | ScopedTypeIdentifier) ~identifier TemplateArgumentList
+  (TypeIdentifier | [@dynamicPrecedence=1] { ScopedTypeIdentifier }) ~identifier TemplateArgumentList
 }
 
 TemplateMethod {
@@ -990,6 +1016,9 @@ OperatorName<opKw> {
   }
 
   ppSpace { $[ \t]+ }
+
+  // A directive on the last line of a file ends at the end of input.
+  ppNewline { "\n" | @eof }
 
   @precedence { "(", PreprocArg, ppSpace }
 

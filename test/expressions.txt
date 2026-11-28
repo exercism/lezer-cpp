@@ -738,3 +738,28 @@ Program(IfStatement(if,
       LogicOp,
       BinaryExpression(Identifier,CompareOp,Number))),
   ExpressionStatement(CallExpression(Identifier,ArgumentList))))
+
+# Functional casts with braces on primitive types
+
+auto x = size_t{0};
+char c = char{};
+
+==>
+
+Program(Declaration(auto, InitDeclarator(Identifier, CompoundLiteralExpression(PrimitiveType, InitializerList(Number)))), Declaration(PrimitiveType, InitDeclarator(Identifier, CompoundLiteralExpression(PrimitiveType, InitializerList))))
+
+# Alternative not operator
+
+bool f() { return not done; }
+
+==>
+
+Program(FunctionDefinition(PrimitiveType, FunctionDeclarator(Identifier, ParameterList), CompoundStatement(ReturnStatement(return, UnaryExpression(LogicOp, Identifier)))))
+
+# Comma expressions in conditional branches
+
+int f() { return n > 0 ? --n, true : false; }
+
+==>
+
+Program(FunctionDefinition(PrimitiveType, FunctionDeclarator(Identifier, ParameterList), CompoundStatement(ReturnStatement(return, ConditionalExpression(BinaryExpression(Identifier, CompareOp, Number), CommaExpression(UpdateExpression(UpdateOp, Identifier), True), False)))))
