@@ -1,3 +1,8 @@
+// The objc dialect adds Objective-C. Every Objective-C rule starts with a
+// token that only exists in that dialect, so C and C++ code never reaches
+// them.
+@dialects { objc }
+
 @precedence {
   functionDefinition
   capture
@@ -69,7 +74,12 @@ topLevelItem {
   FunctionDefinition { constructorOrDestructorDefinition } |
   FunctionDefinition { operatorCastDefinition } |
   Declaration { operatorCastDeclaration } |
-  ModuleDeclaration
+  ModuleDeclaration |
+  ClassInterface |
+  ClassImplementation |
+  ProtocolDeclaration |
+  ClassDeclaration |
+  ModuleImport
 }
 
 @skip { ppSpace } {
@@ -77,6 +87,7 @@ topLevelItem {
 
   PreprocDirective {
     pp<"include"> (String | SystemLibString | Identifier ArgumentList?) ppEnd |
+    ppImport (String | SystemLibString) ppEnd |
     pp<"define"> Identifier preprocParams? PreprocArg? ppEnd |
     pp<"if"> PreprocArg ppEnd |
     (pp<"ifdef"> | pp<"ifndef">) Identifier ppEnd |
@@ -98,7 +109,17 @@ Declaration {
 }
 
 TypeDefinition {
-  kw<"typedef"> typeQualifier* typeSpecifier commaSep1<typeDeclarator> ";"
+  kw<"typedef"> typeQualifier* typeSpecifier commaSep1<typeDeclarator> ";" |
+  kw<"typedef"> nsEnum ";"
+}
+
+// In Objective-C, `typedef NS_ENUM(NSInteger, Kind) { ... };` declares
+// the type `Kind` through a macro.
+nsEnum {
+  EnumSpecifier {
+    @specialize[@name=NS_ENUM,@dialect=objc]<identifier, "NS_ENUM" | "NS_OPTIONS">
+    "(" typeSpecifier "," TypeIdentifier ")" EnumeratorList
+  }
 }
 
 declarationSpecifiers {
@@ -156,6 +177,9 @@ declarator {
   DestructorName |
   StructuredBindingDeclarator[@dynamicPrecedence=-1] {
     "[" commaSep1<Identifier ~identifier> "]"
+  } |
+  BlockPointerDeclarator {
+    "(" blockCaret typeQualifier* declarator ")"
   }
 }
 
@@ -198,7 +222,10 @@ fieldDeclarator {
     ("&" | "&&") fieldDeclarator
   } |
   TemplateMethod |
-  OperatorName<kw<"operator">> ~opDecl
+  OperatorName<kw<"operator">> ~opDecl |
+  BlockPointerDeclarator {
+    "(" blockCaret typeQualifier* fieldDeclarator ")"
+  }
 }
 
 typeDeclarator {
@@ -214,7 +241,10 @@ typeDeclarator {
   ParenthesizedDeclarator[@dynamicPrecedence=-10] {
     "(" typeDeclarator ")"
   } |
-  TypeIdentifier
+  TypeIdentifier |
+  BlockPointerDeclarator {
+    "(" blockCaret typeQualifier* typeDeclarator ")"
+  }
 }
 
 abstractDeclarator {
@@ -230,6 +260,9 @@ abstractDeclarator {
   } |
   AbstractReferenceDeclarator {
     ("&" | "&&") (!absDecl abstractDeclarator)?
+  } |
+  AbstractBlockPointerDeclarator {
+    "(" blockCaret typeQualifier* abstractDeclarator? ")"
   }
 }
 
@@ -251,7 +284,15 @@ storageClassSpecifier {
 }
 
 typeQualifier {
-  kw<"const"> | kw<"volatile"> | kw<"restrict"> | kw<"_Atomic"> | kw<"mutable"> | kw<"constexpr"> | kw<"constinit"> | kw<"consteval">
+  kw<"const"> | kw<"volatile"> | kw<"restrict"> | kw<"_Atomic"> | kw<"mutable"> | kw<"constexpr"> | kw<"constinit"> | kw<"consteval"> |
+  objcQualifier
+}
+
+objcQualifier {
+  @specialize[@name=ObjcQualifier,@dialect=objc]<identifier,
+    "nullable" | "nonnull" | "null_unspecified" | "_Nullable" | "_Nonnull" | "_Null_unspecified" |
+    "__nullable" | "__nonnull" | "__kindof" | "__weak" | "__strong" | "__block" |
+    "__unsafe_unretained" | "__autoreleasing" | "__covariant" | "__contravariant">
 }
 
 typeSpecifier[@isGroup=Type] {
@@ -272,7 +313,8 @@ typeSpecifier[@isGroup=Type] {
   ScopedTypeIdentifier !simpleTypeIdentifier |
   TypeIdentifier !simpleTypeIdentifier |
   TemplateType |
-  PlaceholderTypeSpecifier { typeSpecifier !placeholder (kw<"auto"> | Decltype) }
+  PlaceholderTypeSpecifier { typeSpecifier !placeholder (kw<"auto"> | Decltype) } |
+  nsEnum
 }
 
 classSpecifier {
@@ -280,7 +322,10 @@ classSpecifier {
   (className | className? !structName virtualSpecifier? BaseClassClause? FieldDeclarationList)
 }
 
-Decltype { kw<"decltype"> "(" (expression | kw<"auto">) ")" }
+Decltype {
+  (kw<"decltype"> | @specialize[@name=typeof,@dialect=objc]<identifier, "typeof" | "__typeof__" | "__typeof">)
+  "(" (expression | kw<"auto">) ")"
+}
 
 // FIXME this used to allow arbitrary TypeNames as well as primitive
 // types, which I guess might be useful with preprocessor-defined
@@ -319,7 +364,10 @@ fieldDeclarationListItem {
   ";" |
   UsingDeclaration |
   TypeDefinition |
-  StaticAssertDeclaration
+  StaticAssertDeclaration |
+  InstanceVariableVisibility {
+    atkw<"@private"> | atkw<"@public"> | atkw<"@protected"> | atkw<"@package">
+  }
 }
 
 BitfieldClause {
@@ -344,7 +392,8 @@ statement[@isGroup=Statement] {
   AttributeStatement |
   ForRangeLoop |
   TryStatement |
-  ThrowStatement
+  ThrowStatement |
+  objcStatement
 }
 
 nonCaseStatement {
@@ -458,7 +507,8 @@ expression[@isGroup=Expression] {
   kw<"this"> |
   RawString |
   UserDefinedLiteral |
-  ParamPack { "..." ~argOrParam }
+  ParamPack { "..." ~argOrParam } |
+  objcExpression
 }
 
 CommaExpression {
@@ -476,7 +526,8 @@ AssignmentExpression {
    PointerExpression |
    SubscriptExpression |
    ParenthesizedExpression |
-   ScopedNamespaceIdentifier) !assign (UpdateOp | "=") (expression | InitializerList)
+   ScopedNamespaceIdentifier |
+   objcSelf) !assign (UpdateOp | "=") (expression | InitializerList)
 }
 
 PointerExpression {
@@ -596,7 +647,7 @@ FieldDesignator {
   }
 
   String[isolate] {
-    stringLiteralStart (stringLiteralContent | EscapeSequence)* stringLiteralEnd
+    (stringLiteralStart | objcStringStart) (stringLiteralContent | EscapeSequence)* stringLiteralEnd
   }
 
   Macro[@dynamicPrecedence=-10] { MacroName (whitespace? ArgumentList?) }
@@ -978,11 +1029,152 @@ commaSep1<term> { term ("," term)* }
 
 commaSepTrailing<term> { "" | term ("," term?)* }
 
+// Objective-C, in the objc dialect.
+
+ClassInterface {
+  atkw<"@interface"> TypeIdentifier (Category | Superclass)? ProtocolList? FieldDeclarationList?
+  interfaceItem*
+  atkw<"@end">
+}
+
+ClassImplementation {
+  atkw<"@implementation"> TypeIdentifier (Category | Superclass)? FieldDeclarationList?
+  implementationItem*
+  atkw<"@end">
+}
+
+ProtocolDeclaration {
+  atkw<"@protocol"> TypeIdentifier ProtocolList? interfaceItem* atkw<"@end"> |
+  atkw<"@protocol"> TypeIdentifier ("," TypeIdentifier)* ";"
+}
+
+ClassDeclaration {
+  atkw<"@class"> commaSep1<TypeIdentifier> ";"
+}
+
+ModuleImport {
+  atkw<"@import"> ModuleName ";"
+}
+
+Superclass { ":" TypeIdentifier }
+
+Category { "(" CategoryName { identifier }? ")" }
+
+ProtocolList { "<" commaSep1<TypeIdentifier> (templateArgsEnd | templateArgsEndFallback) }
+
+interfaceItem {
+  MethodDeclaration |
+  PropertyDeclaration |
+  Declaration |
+  TypeDefinition |
+  emptyDeclaration |
+  FunctionDefinition |
+  atkw<"@optional"> |
+  atkw<"@required">
+}
+
+implementationItem {
+  MethodDefinition |
+  MethodDeclaration |
+  PropertyImplementation |
+  Declaration |
+  TypeDefinition |
+  emptyDeclaration |
+  FunctionDefinition |
+  ";"
+}
+
+MethodDeclaration { methodHead AttributeSpecifier* ";" }
+
+MethodDefinition { methodHead ";"? CompoundStatement }
+
+methodHead { MethodKind MethodType? (SelectorName | KeywordDeclarator+ ("," "...")?) }
+
+MethodKind { ArithOp<"+" | "-"> }
+
+MethodType { "(" TypeDescriptor ")" }
+
+KeywordDeclarator {
+  SelectorName? ":" MethodType? AttributeSpecifier* Identifier
+}
+
+
+PropertyDeclaration {
+  atkw<"@property"> PropertyAttributes? declarationSpecifiers commaSep1<fieldDeclarator> ";"
+}
+
+PropertyAttributes { "(" commaSep<PropertyAttribute> ")" }
+
+PropertyAttribute { (Identifier | objcQualifier | kw<"class">) ("=" SelectorName ":"?)? }
+
+PropertyImplementation {
+  (atkw<"@synthesize"> | atkw<"@dynamic">) commaSep1<FieldIdentifier ("=" FieldIdentifier)?> ";"
+}
+
+objcStatement {
+  ForInStatement {
+    kw<"for"> "(" (declarationSpecifiers declarator | Identifier) okw<"in"> expression ")" statement
+  } |
+  TryStatement {
+    atkw<"@try"> CompoundStatement CatchClause { atkw<"@catch"> ParameterList CompoundStatement }*
+    FinallyClause { atkw<"@finally"> CompoundStatement }?
+  } |
+  ThrowStatement { atkw<"@throw"> expression? ";" } |
+  AutoreleasepoolStatement { atkw<"@autoreleasepool"> CompoundStatement } |
+  SynchronizedStatement { atkw<"@synchronized"> ParenthesizedExpression CompoundStatement }
+}
+
+objcSelf { @specialize[@name=self,@dialect=objc]<identifier, "self"> }
+
+objcExpression {
+  MessageExpression |
+  BlockExpression |
+  objcSelf |
+  @specialize[@name=super,@dialect=objc]<identifier, "super"> |
+  @specialize[@name=nil,@dialect=objc]<identifier, "nil" | "Nil"> |
+  True { @specialize[@dialect=objc]<identifier, "YES"> | atkw<"@YES"> | atkw<"@true"> } |
+  False { @specialize[@dialect=objc]<identifier, "NO"> | atkw<"@NO"> | atkw<"@false"> } |
+  BoxedNumber |
+  ArrayLiteral { arrayLiteralStart commaSepTrailing<expression> "]" } |
+  DictionaryLiteral { dictionaryLiteralStart commaSepTrailing<DictionaryPair { expression ":" expression }> "}" } |
+  BoxedExpression { boxedExpressionStart (expression | CommaExpression) ")" } |
+  SelectorExpression { atkw<"@selector"> "(" (SelectorName | (SelectorName? ":")+) ")" } |
+  EncodeExpression { atkw<"@encode"> "(" TypeDescriptor ")" } |
+  ProtocolExpression { atkw<"@protocol"> "(" TypeIdentifier ")" }
+}
+
+MessageExpression {
+  messageStart expression (SelectorName | KeywordArgument+) "]"
+}
+
+KeywordArgument {
+  SelectorName? ":" commaSep1<expression>
+}
+
+BlockExpression {
+  blockCaret (typeSpecifier "*"*)? ParameterList? CompoundStatement
+}
+
+atkw<term> { @specialize[@name={term}]<atKeyword, term> }
+
+okw<term> { @specialize[@name={term},@dialect=objc]<identifier, term> }
+
+
 @skip { whitespace | LineComment | BlockComment | PreprocDirective | Macro }
 
 @external tokens rawString from "./tokens" { RawString }
 
 @external tokens fallback from "./tokens" { templateArgsEndFallback[@name=">"], MacroName }
+
+// Objective-C's `^` for blocks, `[` for messages and selector names are
+// read only in the objc dialect, and only where the parser can use them.
+// Elsewhere they are the usual `^`, `[` and identifiers, so `a ^ b`,
+// `a[i]` and `[[` attributes keep working. A selector name is its own
+// token, so in `[x a:1 b:2]` the `b` can't be read as a suffix of `1`,
+// and selectors such as `class` and `new` aren't read as keywords.
+@external tokens objcTokens from "./tokens" {
+  blockCaret[@name="^"], messageStart[@name="["], SelectorName
+}
 
 OperatorName<opKw> {
   opKw (
@@ -1005,11 +1197,13 @@ OperatorName<opKw> {
 
   pp[@name="#" {name}]<name> { "#" $[ \t]* name }
 
+  ppImport[@name="#import",@dialect=objc] { "#" $[ \t]* "import" }
+
   PreprocDirectiveName {
     "#" $[ \t]* $[a-zA-Z] $[a-zA-Z0-9_]*
   }
 
-  @precedence { pp, PreprocDirectiveName }
+  @precedence { pp, ppImport, PreprocDirectiveName }
 
   PreprocArg {
     (![/\n] | "/" ![/*] | "\\" "\r"? "\n")+
@@ -1091,6 +1285,18 @@ OperatorName<opKw> {
   charLiteralContent { ![\\\n']+ }
 
   stringLiteralStart { "L\"" | "u\"" | "U\"" | "u8\"" | "\"" }
+
+  objcStringStart[@dialect=objc] { "@\"" }
+
+  atKeyword[@dialect=objc] { "@" $[a-zA-Z_] $[a-zA-Z0-9_]* }
+
+  BoxedNumber[@dialect=objc] { "@" "-"? $[0-9] ($[0-9a-fA-FxX.'] | $[eEpP] $[-+]?)* $[uUlLfF]* }
+
+  arrayLiteralStart[@dialect=objc,@name="@["] { "@[" }
+
+  dictionaryLiteralStart[@dialect=objc,@name="@{"] { "@{" }
+
+  boxedExpressionStart[@dialect=objc,@name="@("] { "@(" }
 
   stringLiteralEnd { "\"" }
 

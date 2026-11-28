@@ -1,7 +1,7 @@
 {
   "name": "@exercism/lezer-cpp",
   "version": "1.1.6",
-  "description": "lezer-based C++ grammar, with fixes for the code in Exercism's C and C++ tracks",
+  "description": "lezer-based C++ grammar with an Objective-C dialect, with fixes for the code in Exercism's C, C++ and Objective-C tracks",
   "main": "dist/index.cjs",
   "type": "module",
   "exports": {
