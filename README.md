@@ -1,9 +1,12 @@
-# @exercism/lezer-cpp
+# @lezer/cpp
+
+## Exercism's fork
 
 This is Exercism's fork of [@lezer/cpp](https://code.haverbeke.berlin/lezer/cpp).
-It parses the code in the C, C++ and Objective-C editors on
-[exercism.org](https://exercism.org), through `@exercism/codemirror-lang-cpp`. Our changes live on the `exercism`
-branch. The `main` branch follows upstream.
+Exercism uses it, through `@exercism/codemirror-lang-cpp`, to parse the code in the C, C++ and Objective-C editors on [exercism.org](https://exercism.org).
+It is published on npm as `@exercism/lezer-cpp`.
+Our changes are on the `exercism` branch, and the `main` branch follows upstream.
+Below this section, the README is upstream's.
 
 The fork parses these, which upstream reports as errors:
 
@@ -24,11 +27,11 @@ and `@synthesize`, message sends such as `[list addObject:x]`, `@"strings"`,
 `@[...]`, `@{...}`, `@(...)` and `@42` literals, `@selector(...)`, blocks such
 as `^(id obj) { ... }` and block types such as `void (^done)(void)`, `for ... in`
 loops, `@try`, `@throw`, `@autoreleasepool`, nullability qualifiers and
-`NS_ENUM`. Every Objective-C rule starts with a token produced only by the dialect, so without the dialect the parser reads no Objective-C syntax.
+`NS_ENUM`. Only the dialect produces the tokens that start Objective-C rules, so the parser reads no Objective-C unless the dialect is on.
 
 Each fix has a test in `test/`, and the Objective-C tests are in `test/objc.txt`.
 
-## Install and use
+### Install and use
 
 To install it, run:
 
@@ -44,11 +47,16 @@ import {parser} from "@exercism/lezer-cpp"
 const tree = parser.parse("int main() { return 0; }")
 ```
 
+### Building and testing
+
 To build and test it from a checkout, run `npm install` (which also builds the parser), then `npm test`.
 
-The upstream README follows.
+### Contributing
 
-## @lezer/cpp
+Contributions to this fork follow the Exercism [Code of Conduct](https://exercism.org/docs/using/legal/code-of-conduct).
+Please read about how to [contribute to Exercism](https://exercism.org/docs/building).
+
+---
 
 This is a C++ grammar for the
 [Lezer](https://lezer.codemirror.net/) parser system.
