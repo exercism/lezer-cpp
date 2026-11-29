@@ -1,5 +1,5 @@
 import {ExternalTokenizer} from "@lezer/lr"
-import {RawString, templateArgsEndFallback, MacroName} from "./parser.terms.js"
+import {RawString, templateArgsEndFallback, MacroName, blockCaret, messageStart, SelectorName, Dialect_objc} from "./parser.terms.js"
 
 const R = 82, L = 76, u = 117, U = 85,
       a = 97, z = 122, A = 65, Z = 90, Underscore = 95,
@@ -7,7 +7,7 @@ const R = 82, L = 76, u = 117, U = 85,
       Quote = 34,
       ParenL = 40, ParenR = 41,
       Space = 32, Newline = 10,
-      GreaterThan = 62
+      GreaterThan = 62, Caret = 94, BracketL = 91
 
 export const rawString = new ExternalTokenizer(input => {
   // Raw string literals can start with: R, LR, uR, UR, u8R
@@ -63,3 +63,23 @@ export const fallback = new ExternalTokenizer(input => {
     if (sawLetter && i > 1) input.acceptToken(MacroName)
   }
 }, {extend: true})
+
+export const objcTokens = new ExternalTokenizer((input, stack) => {
+  if (input.next == Caret) {
+    if (stack.dialectEnabled(Dialect_objc) && stack.canShift(blockCaret))
+      input.acceptToken(blockCaret, 1)
+  } else if (input.next == BracketL) {
+    // Read `[[a b] c]` as two messages, not as the start of an attribute.
+    if (stack.dialectEnabled(Dialect_objc) && stack.canShift(messageStart))
+      input.acceptToken(messageStart, 1)
+  } else if (input.next == Underscore || input.next >= a && input.next <= z || input.next >= A && input.next <= Z) {
+    if (!stack.dialectEnabled(Dialect_objc) || !stack.canShift(SelectorName)) return
+    let len = 1
+    for (;;) {
+      let ch = input.peek(len)
+      if (ch == Underscore || ch >= a && ch <= z || ch >= A && ch <= Z || ch >= Zero && ch <= Zero + 9) len++
+      else break
+    }
+    input.acceptToken(SelectorName, len)
+  }
+})

@@ -1,0 +1,416 @@
+# Imports and forward declarations {"dialect":"objc"}
+
+#import <Foundation/Foundation.h>
+#import "Bob.h"
+@import Foundation;
+@class Foo, Bar;
+@protocol Greeter;
+
+==>
+
+Program(
+  PreprocDirective(SystemLibString),
+  PreprocDirective(String),
+  ModuleImport(ModuleName(Identifier)),
+  ClassDeclaration(TypeIdentifier, TypeIdentifier),
+  ProtocolDeclaration(TypeIdentifier))
+
+# Class interface {"dialect":"objc"}
+
+@interface Bob : NSObject <NSCopying> {
+@private
+    int _count;
+}
+@property (nonatomic, strong, nullable) NSString *name;
+@property (nonatomic, copy) void (^handler)(int value);
++ (instancetype)bobWithName:(NSString *)name;
+- (NSString *)hey:(NSString *)input;
+- (void)log:(NSString *)format, ...;
+@end
+
+==>
+
+Program(
+  ClassInterface(
+    TypeIdentifier,
+    Superclass(TypeIdentifier),
+    ProtocolList(TypeIdentifier),
+    FieldDeclarationList(
+      InstanceVariableVisibility,
+      FieldDeclaration(PrimitiveType, FieldIdentifier)),
+    PropertyDeclaration(
+      PropertyAttributes(
+        PropertyAttribute(Identifier),
+        PropertyAttribute(Identifier),
+        PropertyAttribute(ObjcQualifier)),
+      TypeIdentifier,
+      PointerDeclarator(FieldIdentifier)),
+    PropertyDeclaration(
+      PropertyAttributes(PropertyAttribute(Identifier), PropertyAttribute(Identifier)),
+      PrimitiveType,
+      FunctionDeclarator(
+        BlockPointerDeclarator(FieldIdentifier),
+        ParameterList(ParameterDeclaration(PrimitiveType, Identifier)))),
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier)),
+      KeywordDeclarator(
+        SelectorName,
+        MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+        Identifier)),
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+      KeywordDeclarator(
+        SelectorName,
+        MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+        Identifier)),
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(PrimitiveType)),
+      KeywordDeclarator(
+        SelectorName,
+        MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+        Identifier))))
+
+# Categories and class extensions {"dialect":"objc"}
+
+@interface NSString (BobTalk)
+- (BOOL)isShouting;
+@end
+
+@interface Bob ()
+@end
+
+==>
+
+Program(
+  ClassInterface(
+    TypeIdentifier,
+    Category(CategoryName),
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier)),
+      SelectorName)),
+  ClassInterface(TypeIdentifier, Category))
+
+# Protocols {"dialect":"objc"}
+
+@protocol Greeter <NSObject>
+@required
+- (NSString *)greet;
+@optional
+- (void)wave;
+@end
+
+==>
+
+Program(
+  ProtocolDeclaration(
+    TypeIdentifier,
+    ProtocolList(TypeIdentifier),
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+      SelectorName),
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(PrimitiveType)),
+      SelectorName)))
+
+# Class implementation {"dialect":"objc"}
+
+@implementation Bob
+@synthesize name = _name;
+
+- (NSString *)hey:(NSString *)input {
+    return @"Whatever.";
+}
+
+static int helper(int x) { return x; }
+@end
+
+==>
+
+Program(
+  ClassImplementation(
+    TypeIdentifier,
+    PropertyImplementation(FieldIdentifier, FieldIdentifier),
+    MethodDefinition(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+      KeywordDeclarator(
+        SelectorName,
+        MethodType(TypeDescriptor(TypeIdentifier, AbstractPointerDeclarator)),
+        Identifier),
+      CompoundStatement(ReturnStatement(return, String))),
+    FunctionDefinition(
+      static,
+      PrimitiveType,
+      FunctionDeclarator(
+        Identifier,
+        ParameterList(ParameterDeclaration(PrimitiveType, Identifier))),
+      CompoundStatement(ReturnStatement(return, Identifier)))))
+
+# Message sends {"dialect":"objc"}
+
+void f() {
+    [list addObject:item];
+    id x = [[Foo alloc] initWithA:1 b:2];
+    Class c = [Foo class];
+    NSString *s = [NSString stringWithFormat:@"%@ %d", name, n > 0 ? n : -n];
+    [super init];
+}
+
+==>
+
+Program(
+  FunctionDefinition(
+    PrimitiveType,
+    FunctionDeclarator(Identifier, ParameterList),
+    CompoundStatement(
+      ExpressionStatement(
+        MessageExpression(Identifier, KeywordArgument(SelectorName, Identifier))),
+      Declaration(
+        TypeIdentifier,
+        InitDeclarator(
+          Identifier,
+          MessageExpression(
+            MessageExpression(Identifier, SelectorName),
+            KeywordArgument(SelectorName, Number),
+            KeywordArgument(SelectorName, Number)))),
+      Declaration(
+        TypeIdentifier,
+        InitDeclarator(Identifier, MessageExpression(Identifier, SelectorName))),
+      Declaration(
+        TypeIdentifier,
+        InitDeclarator(
+          PointerDeclarator(Identifier),
+          MessageExpression(
+            Identifier,
+            KeywordArgument(
+              SelectorName,
+              String,
+              Identifier,
+              ConditionalExpression(
+                BinaryExpression(Identifier, CompareOp, Number),
+                Identifier,
+                UnaryExpression(ArithOp, Identifier)))))),
+      ExpressionStatement(MessageExpression(super, SelectorName)))))
+
+# Literals {"dialect":"objc"}
+
+void f() {
+    NSArray *xs = @[@1, @-2.5, @YES, @(n + 1), @"s"];
+    NSDictionary *d = @{@"a": @1, key: xs};
+    SEL sel = @selector(initWithA:b:);
+    BOOL b = NO;
+    id n = nil;
+}
+
+==>
+
+Program(
+  FunctionDefinition(
+    PrimitiveType,
+    FunctionDeclarator(Identifier, ParameterList),
+    CompoundStatement(
+      Declaration(
+        TypeIdentifier,
+        InitDeclarator(
+          PointerDeclarator(Identifier),
+          ArrayLiteral(
+            BoxedNumber,
+            BoxedNumber,
+            True,
+            BoxedExpression(BinaryExpression(Identifier, ArithOp, Number)),
+            String))),
+      Declaration(
+        TypeIdentifier,
+        InitDeclarator(
+          PointerDeclarator(Identifier),
+          DictionaryLiteral(
+            DictionaryPair(String, BoxedNumber),
+            DictionaryPair(Identifier, Identifier)))),
+      Declaration(
+        TypeIdentifier,
+        InitDeclarator(Identifier, SelectorExpression(SelectorName, SelectorName))),
+      Declaration(TypeIdentifier, InitDeclarator(Identifier, False)),
+      Declaration(TypeIdentifier, InitDeclarator(Identifier, nil)))))
+
+# Blocks {"dialect":"objc"}
+
+void f() {
+    void (^done)(void) = ^{ NSLog(@"done"); };
+    int (^square)(int) = ^int(int x) { return x * x; };
+    [xs enumerateObjectsUsingBlock:^(id obj, NSUInteger idx, BOOL *stop) {
+        *stop = YES;
+    }];
+}
+
+==>
+
+Program(
+  FunctionDefinition(
+    PrimitiveType,
+    FunctionDeclarator(Identifier, ParameterList),
+    CompoundStatement(
+      Declaration(
+        PrimitiveType,
+        InitDeclarator(
+          FunctionDeclarator(
+            BlockPointerDeclarator(Identifier),
+            ParameterList(ParameterDeclaration(PrimitiveType))),
+          BlockExpression(
+            CompoundStatement(
+              ExpressionStatement(CallExpression(Identifier, ArgumentList(String))))))),
+      Declaration(
+        PrimitiveType,
+        InitDeclarator(
+          FunctionDeclarator(
+            BlockPointerDeclarator(Identifier),
+            ParameterList(ParameterDeclaration(PrimitiveType))),
+          BlockExpression(
+            PrimitiveType,
+            ParameterList(ParameterDeclaration(PrimitiveType, Identifier)),
+            CompoundStatement(
+              ReturnStatement(return, BinaryExpression(Identifier, ArithOp, Identifier)))))),
+      ExpressionStatement(
+        MessageExpression(
+          Identifier,
+          KeywordArgument(
+            SelectorName,
+            BlockExpression(
+              ParameterList(
+                ParameterDeclaration(TypeIdentifier, Identifier),
+                ParameterDeclaration(TypeIdentifier, Identifier),
+                ParameterDeclaration(TypeIdentifier, PointerDeclarator(Identifier))),
+              CompoundStatement(
+                ExpressionStatement(
+                  PointerExpression(AssignmentExpression(Identifier, True)))))))))))
+
+# Block types in methods and typedefs {"dialect":"objc"}
+
+typedef void (^Callback)(NSString *result);
+@interface Strain
+- (instancetype)keep:(BOOL (^)(id))test;
+@end
+
+==>
+
+Program(
+  TypeDefinition(
+    typedef,
+    PrimitiveType,
+    FunctionDeclarator(
+      BlockPointerDeclarator(TypeIdentifier),
+      ParameterList(ParameterDeclaration(TypeIdentifier, PointerDeclarator(Identifier))))),
+  ClassInterface(
+    TypeIdentifier,
+    MethodDeclaration(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier)),
+      KeywordDeclarator(
+        SelectorName,
+        MethodType(
+          TypeDescriptor(
+            TypeIdentifier,
+            AbstractFunctionDeclarator(
+              AbstractBlockPointerDeclarator,
+              ParameterList(ParameterDeclaration(TypeIdentifier))))),
+        Identifier))))
+
+# Fast enumeration and statements {"dialect":"objc"}
+
+void f() {
+    for (NSString *line in lines) {}
+    @try {
+        @throw e;
+    } @catch (NSException *e) {
+    } @finally {
+    }
+    @autoreleasepool {
+    }
+    @synchronized(self) {
+    }
+}
+
+==>
+
+Program(
+  FunctionDefinition(
+    PrimitiveType,
+    FunctionDeclarator(Identifier, ParameterList),
+    CompoundStatement(
+      ForInStatement(
+        for,
+        TypeIdentifier,
+        PointerDeclarator(Identifier),
+        in,
+        Identifier,
+        CompoundStatement),
+      TryStatement(
+        CompoundStatement(ThrowStatement(Identifier)),
+        CatchClause(
+          ParameterList(
+            ParameterDeclaration(TypeIdentifier, PointerDeclarator(Identifier))),
+          CompoundStatement),
+        FinallyClause(CompoundStatement)),
+      AutoreleasepoolStatement(CompoundStatement),
+      SynchronizedStatement(ParenthesizedExpression(self), CompoundStatement))))
+
+# NS_ENUM {"dialect":"objc"}
+
+typedef NS_ENUM(NSInteger, Kind) {
+    KindA,
+    KindB = 2
+};
+
+==>
+
+Program(
+  TypeDefinition(
+    typedef,
+    EnumSpecifier(
+      NS_ENUM,
+      TypeIdentifier,
+      TypeIdentifier,
+      EnumeratorList(Enumerator(Identifier), Enumerator(Identifier, Number)))))
+
+# Self assignment in a condition {"dialect":"objc"}
+
+@implementation Foo
+- (instancetype)init {
+    if (self = [super init]) {
+        _x = 1;
+    }
+    return self;
+}
+@end
+
+==>
+
+Program(
+  ClassImplementation(
+    TypeIdentifier,
+    MethodDefinition(
+      MethodKind(ArithOp),
+      MethodType(TypeDescriptor(TypeIdentifier)),
+      SelectorName,
+      CompoundStatement(
+        IfStatement(
+          if,
+          ConditionClause(
+            AssignmentExpression(self, MessageExpression(super, SelectorName))),
+          CompoundStatement(
+            ExpressionStatement(AssignmentExpression(Identifier, Number)))),
+        ReturnStatement(return, self)))))
+
+# Objective-C syntax is an error without the objc dialect
+
+@interface Foo
+@end
+
+==>
+
+Program(⚠, Declaration(TypeIdentifier, Identifier(⚠), ⚠), Identifier, ⚠)

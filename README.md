@@ -1,4 +1,36 @@
-# @lezer/cpp
+# @exercism/lezer-cpp
+
+This is Exercism's fork of [@lezer/cpp](https://code.haverbeke.berlin/lezer/cpp).
+It parses the code in the C, C++ and Objective-C editors on
+[exercism.org](https://exercism.org), through `@exercism/codemirror-lang-cpp`. Our changes live on the `exercism`
+branch. The `main` branch follows upstream.
+
+The fork parses these, which upstream reports as errors:
+
+- A preprocessor directive on the last line of a file with no newline after it, such as a final `#endif`.
+- Empty brace initializers on fields, such as `int x{};` in a class body.
+- A trailing comma in a brace initializer after `const`, such as `const int a[2]{1, 2,};`.
+- Brace casts on built-in types, such as `size_t{0}` and `char{}`.
+- Nested qualified templates closed by `>>>`, such as `std::vector<std::vector<std::vector<int>>>`.
+- Template arguments before a brace initializer, such as `constexpr std::array<int, 3> dirs{-1, 0, 1};`.
+- Braced default arguments, such as `std::pair<int, int> p = {0, 0}`.
+- A stray semicolon after a member function body, such as `Foo() {};`.
+- The `not` operator, a comma expression in a `?:` branch, explicit template instantiation (`template struct X<int>;`) and C's `int a[static N]` parameters.
+
+The fork also adds an `objc` dialect for Objective-C. To use it, call
+`parser.configure({dialect: "objc"})`. The dialect reads `#import`, `@import`,
+`@interface`, `@implementation`, `@protocol` and `@end`, methods, `@property`
+and `@synthesize`, message sends such as `[list addObject:x]`, `@"strings"`,
+`@[...]`, `@{...}`, `@(...)` and `@42` literals, `@selector(...)`, blocks such
+as `^(id obj) { ... }` and block types such as `void (^done)(void)`, `for ... in`
+loops, `@try`, `@throw`, `@autoreleasepool`, nullability qualifiers and
+`NS_ENUM`. Every Objective-C rule starts with a token produced only by the dialect, so without the dialect the parser reads no Objective-C syntax.
+
+Each fix has a test in `test/`, and the Objective-C tests are in `test/objc.txt`. To build and test it, run `npm install` and then `npm test`.
+
+The upstream README follows.
+
+## @lezer/cpp
 
 This is a C++ grammar for the
 [Lezer](https://lezer.codemirror.net/) parser system.

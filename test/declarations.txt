@@ -1098,3 +1098,59 @@ void def(const char* msg, ...);
 
 Program(Declaration(PrimitiveType,FunctionDeclarator(Identifier,ParameterList(
   ParameterDeclaration(const,PrimitiveType,PointerDeclarator(Identifier))))))
+
+# Empty brace initializers on fields
+
+struct pillar {
+  int activity{};
+  std::string location{};
+  int depth{3};
+};
+
+==>
+
+Program(StructSpecifier(struct, TypeIdentifier, FieldDeclarationList(FunctionDefinition(PrimitiveType, FieldIdentifier, CompoundStatement), FunctionDefinition(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), FieldIdentifier, CompoundStatement), FieldDeclaration(PrimitiveType, FieldIdentifier, InitializerList(Number)))))
+
+# Stray semicolons after member function bodies
+
+class Element {
+  Element(int data) : data{data} {};
+  int get() const { return data; };
+};
+
+==>
+
+Program(ClassSpecifier(class, TypeIdentifier, FieldDeclarationList(FunctionDefinition(FunctionDeclarator(Identifier, ParameterList(ParameterDeclaration(PrimitiveType, Identifier))), FieldInitializerList(FieldInitializer(FieldIdentifier, InitializerList(Identifier))), CompoundStatement), FunctionDefinition(PrimitiveType, FunctionDeclarator(FieldIdentifier, ParameterList, const), CompoundStatement(ReturnStatement(return, Identifier))))))
+
+# Braced default arguments
+
+void place(std::pair<int, int> position = {0, 0});
+
+==>
+
+Program(Declaration(PrimitiveType, FunctionDeclarator(Identifier, ParameterList(OptionalParameterDeclaration(TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(PrimitiveType), TypeDescriptor(PrimitiveType))), Identifier, InitializerList(Number, Number))))))
+
+# Static array parameters
+
+size_t find(uint64_t factors[static MAX]);
+
+==>
+
+Program(Declaration(PrimitiveType, FunctionDeclarator(Identifier, ParameterList(ParameterDeclaration(PrimitiveType, ArrayDeclarator(Identifier, static, Identifier))))))
+
+# Explicit template instantiation
+
+template struct buffer::circular_buffer<int>;
+template class std::vector<int>;
+
+==>
+
+Program(TemplateInstantiation(template, StructSpecifier(struct, TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(PrimitiveType))))), TemplateInstantiation(template, ClassSpecifier(class, TemplateType(ScopedTypeIdentifier(NamespaceIdentifier, TypeIdentifier), TemplateArgumentList(TypeDescriptor(PrimitiveType))))))
+
+# Brace initializers with trailing commas after qualifiers
+
+const int grid[2][2]{{1, 2,}, {3, 4,},};
+
+==>
+
+Program(Declaration(const, PrimitiveType, InitDeclarator(ArrayDeclarator(ArrayDeclarator(Identifier, Number), Number), InitializerList(InitializerList(Number, Number), InitializerList(Number, Number)))))

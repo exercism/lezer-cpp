@@ -1,7 +1,7 @@
 {
-  "name": "@lezer/cpp",
+  "name": "@exercism/lezer-cpp",
   "version": "1.1.6",
-  "description": "lezer-based C++ grammar",
+  "description": "lezer-based C++ grammar with an Objective-C dialect, with fixes for the code in Exercism's C, C++ and Objective-C tracks",
   "main": "dist/index.cjs",
   "type": "module",
   "exports": {
@@ -25,7 +25,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://code.haverbeke.berlin/lezer/cpp.git"
+    "url": "git+https://github.com/exercism/lezer-cpp.git"
   },
   "scripts": {
     "build": "lezer-generator src/cpp.grammar -o src/parser && rollup -c",

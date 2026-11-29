@@ -62,3 +62,19 @@ Program(
   PreprocDirective(
     "#endif"),
   Declaration(PrimitiveType, Identifier))
+
+
+# Directive on the last line without a newline
+
+#ifndef LEAP_H
+#define LEAP_H
+int x;
+#endif // LEAP_H
+
+==>
+
+Program(
+  PreprocDirective("#ifndef", Identifier),
+  PreprocDirective("#define", Identifier),
+  Declaration(PrimitiveType, Identifier),
+  PreprocDirective("#endif", LineComment))
