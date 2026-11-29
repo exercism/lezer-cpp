@@ -1,3 +1,9 @@
+## 1.0.0
+
+This is Exercism's first release of the package, published as
+`@exercism/lezer-cpp`. It parses more of the C and C++ in Exercism's tracks,
+which upstream reports as errors, and adds an `objc` dialect for Objective-C.
+
 ## 1.1.6 (2026-05-28)
 
 ### Bug fixes
