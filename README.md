@@ -26,7 +26,25 @@ as `^(id obj) { ... }` and block types such as `void (^done)(void)`, `for ... in
 loops, `@try`, `@throw`, `@autoreleasepool`, nullability qualifiers and
 `NS_ENUM`. Every Objective-C rule starts with a token produced only by the dialect, so without the dialect the parser reads no Objective-C syntax.
 
-Each fix has a test in `test/`, and the Objective-C tests are in `test/objc.txt`. To build and test it, run `npm install` and then `npm test`.
+Each fix has a test in `test/`, and the Objective-C tests are in `test/objc.txt`.
+
+## Install and use
+
+To install it, run:
+
+```
+npm install @exercism/lezer-cpp
+```
+
+The package exports a Lezer `parser`. To use it in CodeMirror, install `@exercism/codemirror-lang-cpp`, which wraps it. To parse code directly:
+
+```javascript
+import {parser} from "@exercism/lezer-cpp"
+
+const tree = parser.parse("int main() { return 0; }")
+```
+
+To build and test it from a checkout, run `npm install` and then `npm test`. The install builds the parser.
 
 The upstream README follows.
 
