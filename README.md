@@ -24,8 +24,7 @@ and `@synthesize`, message sends such as `[list addObject:x]`, `@"strings"`,
 `@[...]`, `@{...}`, `@(...)` and `@42` literals, `@selector(...)`, blocks such
 as `^(id obj) { ... }` and block types such as `void (^done)(void)`, `for ... in`
 loops, `@try`, `@throw`, `@autoreleasepool`, nullability qualifiers and
-`NS_ENUM`. Every Objective-C rule starts with a token that only the dialect
-produces, so without the dialect the parser reads no Objective-C syntax.
+`NS_ENUM`. Every Objective-C rule starts with a token produced only by the dialect, so without the dialect the parser reads no Objective-C syntax.
 
 Each fix has a test in `test/`, and the Objective-C tests are in `test/objc.txt`. To build and test it, run `npm install` and then `npm test`.
 
